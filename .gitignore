@@ -1,0 +1,6 @@
+.env
+bin/
+obj/
+.nuget/
+node_modules/
+dist/

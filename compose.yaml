@@ -1,0 +1,63 @@
+name: dapper
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      # Postgres 18+ keeps its data in a versioned folder under this path.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    # Matches UID 1000 on the host, so generated files stay owned by you.
+    user: "1000:1000"
+    init: true
+    working_dir: /src
+    volumes:
+      - ./api:/src
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      DOTNET_NOLOGO: "true"
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
+      # UID 1000 has no home folder in this image.
+      HOME: /tmp
+      NUGET_PACKAGES: /src/.nuget/packages
+    ports:
+      - "127.0.0.1:${API_PORT:-7031}:8080"
+    command: dotnet watch run --non-interactive
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: node:24-slim
+    # Matches UID 1000 on the host, so generated files stay owned by you.
+    user: node
+    init: true
+    working_dir: /app
+    # node_modules lives in the bind mount so the editor can read its types.
+    volumes:
+      - ./web:/app
+    environment:
+      API_PROXY_TARGET: http://api:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-7030}:5173"
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    depends_on:
+      - api
+
+volumes:
+  db-data:

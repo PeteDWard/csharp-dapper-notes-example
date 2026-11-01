@@ -1,0 +1,56 @@
+# C# + Dapper + Postgres
+
+An ASP.NET Core API with a React UI, running entirely in Docker. Neither .NET nor Node needs to be installed on the host.
+
+## Start
+
+```bash
+cp .env.example .env
+docker compose up
+```
+
+Open <http://localhost:7030>. Startup restores packages, applies migrations and runs both dev servers with hot reload. The first start takes a little longer while images and packages download.
+
+| Service | Runs | Host port |
+| --- | --- | --- |
+| `web` | React on the Vite dev server | 7030 |
+| `api` | ASP.NET Core under `dotnet watch` | 7031 |
+| `db` | Postgres 18 | 5433 |
+
+Vite's log says `localhost:5173`, but that's the port inside the container. Use 7030 from the host.
+
+## Everyday commands
+
+Run these from this folder.
+
+| Task | Command |
+| --- | --- |
+| Stop | `docker compose down` |
+| Stop and delete the database | `docker compose down -v` |
+| Add a NuGet package | `docker compose exec api dotnet add package <package>` |
+| Add an npm package | `docker compose exec web npm install <package>` |
+| Type check the UI | `docker compose exec web npm run typecheck` |
+| Follow the API logs | `docker compose logs -f api` |
+| Call the API directly | `curl http://localhost:7031/api/notes` |
+| Open a `psql` shell | `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` |
+
+Desktop database tools can connect to `localhost:5433` with the credentials in `.env`.
+
+## How a request flows
+
+| File | Role |
+| --- | --- |
+| `web/src/App.tsx` | The page: a React component that holds the notes in state |
+| `web/src/api.ts` | `fetch` calls to the API |
+| `web/vite.config.ts` | Forwards `/api` requests from the Vite server to ASP.NET Core |
+| `api/Program.cs` | Startup, migrations and the HTTP endpoints |
+| `api/NoteRepository.cs` | The SQL, which Dapper runs and maps onto `Note` records |
+| `api/Migrations/` | Plain SQL migrations, applied by DbUp |
+
+## Changing the database
+
+1. Add a new file to `api/Migrations/`, such as `0002_add_due_date.sql`. Files run in name order.
+2. Update the SQL and the `Note` record in `api/NoteRepository.cs` to match.
+3. Restart the API with `docker compose restart api`. DbUp applies new files on startup and records them in the `schemaversions` table.
+
+Don't edit a migration that has already run, because DbUp won't run it again.
