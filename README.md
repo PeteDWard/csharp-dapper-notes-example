@@ -40,17 +40,22 @@ Desktop database tools can connect to `localhost:5433` with the credentials in `
 
 | File | Role |
 | --- | --- |
-| `web/src/App.tsx` | The page: a React component that holds the notes in state |
-| `web/src/api.ts` | `fetch` calls to the API |
+| `web/src/notes/view.tsx` | The page's markup |
+| `web/src/notes/viewstate.ts` | A hook holding the notes, form state and actions |
+| `web/src/notes/endpoints/` | One `fetch` call per API operation |
+| `web/src/notes/models/note.ts` | The `Note` type, matching the API's JSON |
+| `web/src/shared/http.ts` | The `fetch` wrapper every feature uses |
 | `web/vite.config.ts` | Forwards `/api` requests from the Vite server to ASP.NET Core |
 | `api/Program.cs` | Startup, migrations and the HTTP endpoints |
 | `api/NoteRepository.cs` | The SQL, which Dapper runs and maps onto `Note` records |
 | `api/Migrations/` | Plain SQL migrations, applied by DbUp |
 
+Each UI feature gets its own folder under `web/src/`, laid out like `notes/`.
+
 ## Changing the database
 
 1. Add a new file to `api/Migrations/`, such as `0002_add_due_date.sql`. Files run in name order.
-2. Update the SQL and the `Note` record in `api/NoteRepository.cs` to match.
+2. Update the SQL and the `Note` record in `api/NoteRepository.cs` to match, and the `Note` type in `web/src/notes/models/note.ts`. Nothing checks that the two match.
 3. Restart the API with `docker compose restart api`. DbUp applies new files on startup and records them in the `schemaversions` table.
 
 Don't edit a migration that has already run, because DbUp won't run it again.
