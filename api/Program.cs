@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Dapper;
 using DbUp;
 using Notes.Api;
@@ -11,6 +12,8 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 
 // Lets Dapper map the created_at column to the CreatedAt property.
 DefaultTypeMap.MatchNamesWithUnderscores = true;
+// Lets Dapper map the jsonb body column to JsonElement.
+SqlMapper.AddTypeHandler(new JsonElementHandler());
 
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<NoteRepository>();
@@ -49,9 +52,24 @@ notes.MapPost("/", async (CreateNote input, NoteRepository repository) =>
 notes.MapPost("/{id:int}/toggle", async (int id, NoteRepository repository) =>
     await repository.ToggleAsync(id) is { } note ? Results.Ok(note) : Results.NotFound());
 
+notes.MapPut("/{id:int}/body", async (int id, UpdateBody input, NoteRepository repository) =>
+{
+    if (input.Body is not { ValueKind: JsonValueKind.Object } body
+        || !body.TryGetProperty("type", out var type)
+        || type.ValueKind != JsonValueKind.String
+        || type.GetString() != "doc")
+    {
+        return Results.BadRequest(new { error = "Body must be an editor document" });
+    }
+
+    return await repository.UpdateBodyAsync(id, body) is { } note ? Results.Ok(note) : Results.NotFound();
+});
+
 notes.MapDelete("/{id:int}", async (int id, NoteRepository repository) =>
     await repository.DeleteAsync(id) ? Results.NoContent() : Results.NotFound());
 
 app.Run();
 
 internal sealed record CreateNote(string? Title);
+
+internal sealed record UpdateBody(JsonElement? Body);
