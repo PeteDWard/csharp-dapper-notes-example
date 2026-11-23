@@ -42,12 +42,14 @@ Desktop database tools can connect to `localhost:5433` with the credentials in `
 | --- | --- |
 | `web/src/notes/view.tsx` | The page's markup |
 | `web/src/notes/viewstate.ts` | A hook holding the notes, form state and actions |
+| `web/src/notes/editor.tsx` | The TipTap rich-text editor for each note's body, which autosaves |
 | `web/src/notes/endpoints/` | One `fetch` call per API operation |
 | `web/src/notes/models/note.ts` | The `Note` type, matching the API's JSON |
 | `web/src/shared/http.ts` | The `fetch` wrapper every feature uses |
 | `web/vite.config.ts` | Forwards `/api` requests from the Vite server to ASP.NET Core |
 | `api/Program.cs` | Startup, migrations and the HTTP endpoints |
 | `api/NoteRepository.cs` | The SQL, which Dapper runs and maps onto `Note` records |
+| `api/JsonElementHandler.cs` | Lets Dapper read and write the `jsonb` body column as `JsonElement` |
 | `api/Migrations/` | Plain SQL migrations, applied by DbUp |
 
 Each UI feature gets its own folder under `web/src/`, laid out like `notes/`.
