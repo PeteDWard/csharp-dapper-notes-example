@@ -1,4 +1,4 @@
-# C# + Dapper + Postgres
+# C# Dapper Notes Example
 
 An ASP.NET Core API with a React UI, running entirely in Docker. Neither .NET nor Node needs to be installed on the host.
 
